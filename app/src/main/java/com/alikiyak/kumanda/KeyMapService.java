@@ -1,6 +1,7 @@
 package com.alikiyak.kumanda;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,6 +17,7 @@ public class KeyMapService extends AccessibilityService {
 
     public static volatile LearnListener learnListener;
     public static volatile boolean running;
+    public static volatile boolean filterFlagOk, capOk;
     public static volatile int lastKey = -1;
     public static volatile long lastKeyTime;
     private static boolean learnSawDown;
@@ -33,6 +35,20 @@ public class KeyMapService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         running = true;
+        // Bazı cihazlar XML'deki ayarı yok sayıyor: tuş dinlemeyi çalışırken tekrar iste
+        try {
+            AccessibilityServiceInfo info = getServiceInfo();
+            if (info == null) info = new AccessibilityServiceInfo();
+            info.eventTypes = AccessibilityEvent.TYPES_ALL_MASK;
+            info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC;
+            info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+                    | AccessibilityServiceInfo.DEFAULT
+                    | AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            info.notificationTimeout = 50;
+            setServiceInfo(info);
+            filterFlagOk = (getServiceInfo().flags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0;
+            capOk = (getServiceInfo().getCapabilities() & AccessibilityServiceInfo.CAPABILITY_CAN_REQUEST_FILTER_KEY_EVENTS) != 0;
+        } catch (Throwable ignored) { }
         try { Toast.makeText(this, "Kumanda Eşleme aktif", Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) { }
         KeeperService.start(this);
     }

@@ -77,6 +77,12 @@ public class MainActivity extends Activity {
         root.addView(st);
         boolean on = bound;
 
+        TextView diag = text("Android " + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + ")"
+                + "  •  tuş filtresi: " + (KeyMapService.filterFlagOk ? "evet" : "hayır")
+                + "  •  yetki: " + (KeyMapService.capOk ? "evet" : "hayır")
+                + "  •  " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, 13, 0xFF909090);
+        root.addView(diag);
+
         keyTest = text("Tuş testi: kumandada bir tuşa bas…", 16, 0xFF80C8FF);
         keyTest.setPadding(0, 0, 0, dp(6));
         root.addView(keyTest);
