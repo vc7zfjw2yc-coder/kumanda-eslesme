@@ -17,6 +17,7 @@ public class KeeperService extends Service {
     private final Runnable loop = new Runnable() {
         @Override public void run() {
             Watchdog.ensureEnabled(KeeperService.this);
+            Watchdog.fixStale(KeeperService.this);
             h.postDelayed(this, 5000);
         }
     };

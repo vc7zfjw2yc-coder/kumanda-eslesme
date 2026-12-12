@@ -27,6 +27,8 @@ public class MainActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private AlertDialog learnDialog;
     private Runnable learnTimeout;
+    private TextView keyTest;
+    private KeyMapService.LearnListener activityLearn;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -64,12 +66,20 @@ public class MainActivity extends Activity {
         sub.setPadding(0, 0, 0, dp(16));
         root.addView(sub);
 
-        boolean on = Watchdog.isEnabled(this) || KeyMapService.running;
-        TextView st = text(on ? "● Servis AÇIK — tuşlar çalışıyor"
-                        : "● Servis KAPALI — aşağıdan Erişilebilirlik'te \"Kumanda Eşleme\"yi aç",
-                18, on ? 0xFF4CD964 : 0xFFFF5A5A);
+        boolean enabled = Watchdog.isEnabled(this);
+        boolean bound = KeyMapService.running;
+        String stTxt; int stCol;
+        if (bound) { stTxt = "● Servis AÇIK ve bağlı — tuşlar çalışıyor"; stCol = 0xFF4CD964; }
+        else if (enabled) { stTxt = "● Servis ayarlarda açık ama BAĞLANMADI — \"Servisi yeniden başlat\"a bas"; stCol = 0xFFFFB020; }
+        else { stTxt = "● Servis KAPALI — Erişilebilirlik'te \"Kumanda Eşleme\"yi aç"; stCol = 0xFFFF5A5A; }
+        TextView st = text(stTxt, 18, stCol);
         st.setPadding(0, 0, 0, dp(6));
         root.addView(st);
+        boolean on = bound;
+
+        keyTest = text("Tuş testi: kumandada bir tuşa bas…", 16, 0xFF80C8FF);
+        keyTest.setPadding(0, 0, 0, dp(6));
+        root.addView(keyTest);
 
         boolean perm = Watchdog.hasPermission(this);
         TextView ar = text(perm ? "● Otomatik yeniden açma: AKTİF (servis kapanırsa 5 sn içinde geri açılır)"
@@ -79,8 +89,14 @@ public class MainActivity extends Activity {
         root.addView(ar);
 
         if (perm && !on) {
-            Button now = button("Servisi şimdi aç");
-            now.setOnClickListener(v -> { Watchdog.ensureEnabled(this); h.postDelayed(this::build, 1500); });
+            Button now = button("Servisi yeniden başlat");
+            now.setOnClickListener(v -> {
+                new Thread(() -> {
+                    if (Watchdog.isEnabled(this)) Watchdog.forceRestart(this);
+                    else Watchdog.ensureEnabled(this);
+                    h.postDelayed(this::build, 2000);
+                }).start();
+            });
             root.addView(now);
         }
 
@@ -163,7 +179,7 @@ public class MainActivity extends Activity {
 
     // ---------- Tuş öğrenme ----------
     private void startLearn() {
-        if (!KeyMapService.running && !Watchdog.isEnabled(this)) {
+        if (false) {
             new AlertDialog.Builder(this)
                     .setTitle("Önce servisi aç")
                     .setMessage("Ayarlar › Erişilebilirlik › Kumanda Eşleme'yi açman gerekiyor. "
@@ -181,12 +197,17 @@ public class MainActivity extends Activity {
                 .setCancelable(false)
                 .create();
         learnDialog.show();
+        learnSawDown = false;
         learnTimeout = () -> {
+            activityLearn = null;
             KeyMapService.learnListener = null;
             if (learnDialog != null) learnDialog.dismiss();
         };
         h.postDelayed(learnTimeout, 10000);
-        KeyMapService.startLearning(code -> {
+        KeyMapService.LearnListener onLearn = code -> {
+            if (activityLearn == null) return;
+            activityLearn = null;
+            KeyMapService.learnListener = null;
             h.removeCallbacks(learnTimeout);
             if (learnDialog != null) learnDialog.dismiss();
             if (Store.get(this, code, false) != null || Store.get(this, code, true) != null) {
@@ -194,7 +215,31 @@ public class MainActivity extends Activity {
             } else {
                 choosePressType(code);
             }
-        });
+        };
+        activityLearn = onLearn;
+        KeyMapService.startLearning(onLearn);
+    }
+
+    private boolean learnSawDown;
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int code = e.getKeyCode();
+        if (activityLearn != null) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) learnSawDown = true;
+            else if (e.getAction() == KeyEvent.ACTION_UP && learnSawDown) {
+                learnSawDown = false;
+                activityLearn.onKey(code);
+            }
+            return true;
+        }
+        if (e.getAction() == KeyEvent.ACTION_DOWN && keyTest != null) {
+            boolean svc = KeyMapService.lastKey == code
+                    && System.currentTimeMillis() - KeyMapService.lastKeyTime < 1500;
+            keyTest.setText("Tuş testi: " + KeyEvent.keyCodeToString(code).replace("KEYCODE_", "")
+                    + " (" + code + ") — servis " + (svc ? "GÖRDÜ ✓" : "GÖRMEDİ ✗"));
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     private void choosePressType(int code) {

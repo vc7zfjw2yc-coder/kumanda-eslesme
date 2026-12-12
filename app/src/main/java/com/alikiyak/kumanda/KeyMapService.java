@@ -16,6 +16,8 @@ public class KeyMapService extends AccessibilityService {
 
     public static volatile LearnListener learnListener;
     public static volatile boolean running;
+    public static volatile int lastKey = -1;
+    public static volatile long lastKeyTime;
     private static boolean learnSawDown;
 
     private static final long LONG_MS = 600;
@@ -61,6 +63,8 @@ public class KeyMapService extends AccessibilityService {
 
     private boolean handleKey(KeyEvent e) {
         final int code = e.getKeyCode();
+        lastKey = code;
+        lastKeyTime = System.currentTimeMillis();
 
         // Öğrenme modu: basılan tuşu yakala
         final LearnListener l = learnListener;

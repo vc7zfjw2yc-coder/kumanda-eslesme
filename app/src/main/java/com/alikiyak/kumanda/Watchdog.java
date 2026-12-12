@@ -33,6 +33,38 @@ public class Watchdog {
         return false;
     }
 
+    private static int staleCount = 0;
+
+    /** Ayarlarda açık görünüp bağlanmamış servisi kapatıp yeniden açar. */
+    public static void fixStale(Context c) {
+        if (!hasPermission(c)) return;
+        if (KeyMapService.running || !isEnabled(c)) { staleCount = 0; return; }
+        if (++staleCount < 2) return; // ~10 sn bekle
+        staleCount = 0;
+        forceRestart(c);
+    }
+
+    public static void forceRestart(Context c) {
+        if (!hasPermission(c)) return;
+        try {
+            ContentResolver cr = c.getContentResolver();
+            String cur = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            ComponentName cn = new ComponentName(c, KeyMapService.class);
+            StringBuilder sb = new StringBuilder();
+            if (cur != null) for (String part : cur.split(":")) {
+                if (part.isEmpty() || cn.equals(ComponentName.unflattenFromString(part))) continue;
+                if (sb.length() > 0) sb.append(':');
+                sb.append(part);
+            }
+            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, sb.toString());
+            Thread.sleep(700);
+            String me = cn.flattenToString();
+            String nv = sb.length() == 0 ? me : sb + ":" + me;
+            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, nv);
+            Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+        } catch (Exception ignored) { }
+    }
+
     /** true dönerse servis açık (veya yeni açıldı). */
     public static boolean ensureEnabled(Context c) {
         if (isEnabled(c)) return true;
