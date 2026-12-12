@@ -31,7 +31,8 @@ public class KeyMapService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         running = true;
-        Toast.makeText(this, "Kumanda Eşleme aktif", Toast.LENGTH_SHORT).show();
+        try { Toast.makeText(this, "Kumanda Eşleme aktif", Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) { }
+        KeeperService.start(this);
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) { }
@@ -51,6 +52,14 @@ public class KeyMapService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent e) {
+        try {
+            return handleKey(e);
+        } catch (Throwable t) {
+            return false; // hata olsa bile servis çökmesin
+        }
+    }
+
+    private boolean handleKey(KeyEvent e) {
         final int code = e.getKeyCode();
 
         // Öğrenme modu: basılan tuşu yakala
@@ -84,7 +93,7 @@ public class KeyMapService extends AccessibilityService {
                 Runnable r = () -> {
                     longFired.put(code, true);
                     pending.remove(code);
-                    Actions.run(this, longA);
+                    try { Actions.run(this, longA); } catch (Throwable ignored) { }
                 };
                 pending.put(code, r);
                 h.postDelayed(r, LONG_MS);

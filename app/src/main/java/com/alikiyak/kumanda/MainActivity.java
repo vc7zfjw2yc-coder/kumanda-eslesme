@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         visible = true;
+        KeeperService.start(this);
         build();
     }
 
@@ -63,12 +64,25 @@ public class MainActivity extends Activity {
         sub.setPadding(0, 0, 0, dp(16));
         root.addView(sub);
 
-        boolean on = KeyMapService.running;
+        boolean on = Watchdog.isEnabled(this) || KeyMapService.running;
         TextView st = text(on ? "● Servis AÇIK — tuşlar çalışıyor"
                         : "● Servis KAPALI — aşağıdan Erişilebilirlik'te \"Kumanda Eşleme\"yi aç",
                 18, on ? 0xFF4CD964 : 0xFFFF5A5A);
-        st.setPadding(0, 0, 0, dp(12));
+        st.setPadding(0, 0, 0, dp(6));
         root.addView(st);
+
+        boolean perm = Watchdog.hasPermission(this);
+        TextView ar = text(perm ? "● Otomatik yeniden açma: AKTİF (servis kapanırsa 5 sn içinde geri açılır)"
+                        : "● Otomatik yeniden açma: İZİN YOK — servis kapanıyorsa aşağıdaki ADB komutunu bir kez çalıştır",
+                15, perm ? 0xFF4CD964 : 0xFFFFB020);
+        ar.setPadding(0, 0, 0, dp(10));
+        root.addView(ar);
+
+        if (perm && !on) {
+            Button now = button("Servisi şimdi aç");
+            now.setOnClickListener(v -> { Watchdog.ensureEnabled(this); h.postDelayed(this::build, 1500); });
+            root.addView(now);
+        }
 
         Button acc = button("Erişilebilirlik ayarlarını aç");
         acc.setOnClickListener(v -> {
@@ -76,6 +90,31 @@ public class MainActivity extends Activity {
             catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
         });
         root.addView(acc);
+
+        Button ref = button("Durumu yenile");
+        ref.setOnClickListener(v -> build());
+        root.addView(ref);
+
+        if (!perm) {
+            TextView adb = text("Bilgisayardan (ADB) bir kez:\nadb shell pm grant com.alikiyak.kumanda android.permission.WRITE_SECURE_SETTINGS",
+                    14, 0xFFB0B0B0);
+            adb.setTextIsSelectable(true);
+            adb.setPadding(0, dp(6), 0, dp(6));
+            root.addView(adb);
+        }
+
+        final String crash = getSharedPreferences("diag", MODE_PRIVATE).getString("crash", null);
+        if (crash != null) {
+            TextView ct = text("Son hata (bunun fotoğrafını Claude'a gönder):\n" + crash, 12, 0xFFFF8080);
+            ct.setPadding(0, dp(8), 0, 0);
+            root.addView(ct);
+            Button cc = button("Hata kaydını temizle");
+            cc.setOnClickListener(v -> {
+                getSharedPreferences("diag", MODE_PRIVATE).edit().remove("crash").apply();
+                build();
+            });
+            root.addView(cc);
+        }
 
         Button add = button("＋  Yeni tuş ata");
         add.setOnClickListener(v -> startLearn());
@@ -124,7 +163,7 @@ public class MainActivity extends Activity {
 
     // ---------- Tuş öğrenme ----------
     private void startLearn() {
-        if (!KeyMapService.running) {
+        if (!KeyMapService.running && !Watchdog.isEnabled(this)) {
             new AlertDialog.Builder(this)
                     .setTitle("Önce servisi aç")
                     .setMessage("Ayarlar › Erişilebilirlik › Kumanda Eşleme'yi açman gerekiyor. "

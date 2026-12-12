@@ -17,3 +17,9 @@ Nebula Cosmos 4K SE kumandasının tuşlarına istediğin görevi atar. Design: 
 Erişilebilirlik menüsü gizliyse (PC'den ADB ile):
 adb shell settings put secure enabled_accessibility_services com.alikiyak.kumanda/.KeyMapService
 adb shell settings put secure accessibility_enabled 1
+
+## Erişilebilirlik kendi kendine kapanıyorsa
+Bilgisayardan ADB ile bir kez şu izni ver; uygulama servisi kapanınca 5 sn içinde geri açar,
+projektör her açıldığında da kendisi açar:
+
+adb shell pm grant com.alikiyak.kumanda android.permission.WRITE_SECURE_SETTINGS
