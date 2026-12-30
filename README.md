@@ -1,6 +1,6 @@
 # Kumanda Eşleme (Torima projektör için)
 
-Nebula Cosmos 4K SE kumandasının tuşlarına istediğin görevi atar. Design: Ali Kıyak
+Nebula Cosmos 4K SE kumandasının tuşlarına istediğin görevi atar. Yönetici: Ali Kıyak
 
 ## APK'yı derleme (GitHub)
 1. GitHub'da yeni bir repo aç, bu klasördeki her şeyi yükle.

@@ -177,7 +177,7 @@ public class MainActivity extends Activity {
         tip.setPadding(0, dp(20), 0, 0);
         root.addView(tip);
 
-        TextView credit = text("Design: Ali Kıyak", 14, 0xFF909090);
+        TextView credit = text("Yönetici: Ali Kıyak", 14, 0xFF909090);
         credit.setGravity(Gravity.END);
         credit.setPadding(0, dp(16), 0, 0);
         root.addView(credit);
